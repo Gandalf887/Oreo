@@ -20,6 +20,8 @@ const int MAX_DEPTH = 64;
 // display the depth reached without needing to query the search thread.
 extern int g_last_depth;
 
+extern uint64_t g_nodes;
+
 // Infinity. Chosen largeenough to exceed any real evaluation but small 
 //enough that adding a mate-distance bonus to it won't overflow a 32-bit int.
 const int INF = 99999;

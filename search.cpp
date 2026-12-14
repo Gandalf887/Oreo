@@ -17,6 +17,31 @@ Move ponder_best_so_far = {NO_SQUARE, NO_SQUARE, NO_PIECE_TYPE, NORMAL};
 
 // Resets all killer move slots to empty (NO_SQUARE) at the start of a new search.
 // Killer moves from a previous search are no longer valid for the new position's depth table.
+
+// Node counters
+uint64_t g_nodes = 0;
+static bool g_abort = false;
+static std::chrono::steady_clock::time_point g_search_start;
+static int g_limit_ms = 0;
+static const uint64_t CHECK_INTERVAL = 1024;
+
+static void check_abort()
+{
+    if (stop_search.load(std::memory_order_relaxed))
+    {
+        g_abort = true;
+        return;
+    }
+
+    auto now = std::chrono::steady_clock::now();
+    // int elapsed = (int)std::chrono::steady_clock::duration_cast<std::chrono::milliseconds>(now - g_search_start).count();
+    int elapsed = (int)std::chrono::duration_cast<std::chrono::milliseconds>(now - g_search_start).count();
+    if (elapsed > g_limit_ms)
+    {
+        g_abort = true;
+    }
+}
+
 void clear_killers()
 {
     for (int i = 0; i < MAX_DEPTH; i++)
@@ -72,6 +97,17 @@ int calculate_time(int remaining_ms, int increment_ms)
 // beats beta, we can return immediately (the opponent wouldn't allow this position)
 int quiescence(Position &pos, int alpha, int beta, int depth)
 {
+    g_nodes++;
+    if ((g_nodes & (CHECK_INTERVAL - 1)) == 0)
+    {
+        check_abort();
+    }
+
+    if (g_abort)
+    {
+        return 0;
+    }
+
     // Hard depth limit to prevent runaway q-search in crazy positions
     if (depth <= -12)
         return evaluate(pos);
@@ -100,6 +136,9 @@ int quiescence(Position &pos, int alpha, int beta, int depth)
         int score = -quiescence(pos, -beta, -alpha, depth - 1);
         unmake_move(pos, list.moves[i], undo);
 
+        if (g_abort)
+            return 0;
+
         if (score >= beta)
             return beta;
         if (score > alpha)
@@ -119,6 +158,10 @@ int quiescence(Position &pos, int alpha, int beta, int depth)
 int alphaBeta(Position &pos, int depth, int alpha, int beta,
               uint64_t *stack, int stack_size, bool null_allowed)
 {
+    if (g_abort)
+    {
+        return 0;
+    }
     uint64_t hash = pos.hash;
     // A PV node has a window wider than 1 (alpha+1 < beta). Zero-window calls
     // (alpha == beta-1) are used for LMR/PVS probes and must not be treated as PV
@@ -148,6 +191,13 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
     // ---- Leaf node ----
     if (depth == 0)
         return quiescence(pos, alpha, beta, depth);
+
+    g_nodes++;
+    if ((g_nodes & (CHECK_INTERVAL -1)) == 0)
+        check_abort();
+    
+    if (g_abort)
+        return 0;
 
     bool in_check = is_in_check(pos, pos.side_to_move);
 
@@ -193,6 +243,9 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
         pos.side_to_move = (pos.side_to_move == WHITE) ? BLACK : WHITE;
         pos.en_passant_square = old_ep;
         pos.hash = old_hash;
+
+        if (g_abort)
+            return 0;
 
         if (null_score >= beta)
             return beta;
@@ -322,6 +375,12 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
         }
 
         unmake_move(pos, list.moves[i], undo);
+
+        if (g_abort)
+        {
+            return 0;
+        }
+
         moves_searched++;
 
         if (score >= beta)
@@ -394,6 +453,11 @@ Move best_move(Position &pos, int max_depth,
     };
 
     int time_limit_ms = calculate_time(remaining_ms, increment_ms);
+
+    g_search_start = start;
+    g_limit_ms = time_limit_ms;
+    g_nodes = 0;
+    g_abort = false;
 
     uint64_t stack[1024];
     for (int i = 0; i < game_history_count; i++)
@@ -474,6 +538,12 @@ Move best_move(Position &pos, int max_depth,
                     score = -alphaBeta(pos, depth - 1, -asp_beta, -asp_alpha,
                                        stack, game_history_count + 2, true);
 
+                    if (g_abort)
+                    {
+                        unmake_move(pos,list.moves[i], undo);
+                        goto done;
+                    }
+
                     // Hyatt's fix: if the first (best) move fails low immediately,
                     // there is no point searching the remaining moves under the current
                     // window — the entire result will be a fail-low. Jump straight to
@@ -497,6 +567,11 @@ Move best_move(Position &pos, int max_depth,
                 }
 
                 unmake_move(pos, list.moves[i], undo);
+
+                if (g_abort)
+                {
+                    goto done;
+                }
 
                 if (score > best_score)
                 {
@@ -533,8 +608,8 @@ Move best_move(Position &pos, int max_depth,
         best = depth_best;
         g_last_depth = depth;
         ponder_best_so_far = best;
-        fprintf(stderr, "depth=%d score=%d elapsed=%dms\n",
-                depth, best_score, elapsed_ms());
+        fprintf(stderr, "depth=%d score=%d elapsed=%dms nodes=%llu\n",
+                depth, best_score, elapsed_ms(), (unsigned long long)g_nodes);
         fflush(stderr);
 
         // If we've found a forced mate, there's no point searching deeper
@@ -544,5 +619,13 @@ Move best_move(Position &pos, int max_depth,
     }
 
 done:
+    if (best.from_square == NO_SQUARE)
+    {
+        MoveList fallback;
+        generate_moves(pos,fallback);
+        filter_legal_moves(pos, fallback);
+        if (fallback.count >0)
+            best = fallback.moves[0];
+    }
     return best;
 }
