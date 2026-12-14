@@ -11,21 +11,7 @@
 #include "uci.h"
 #include "book.h"
 
-// GUI MODE:
-int main()
-{
-    init_zobrist();
-    init_eval();
-    tt.clear();
-    clear_killers();
-    clear_history();
-    Position pos = parse_fen(starting_fen());
-    init_book(pos);
-    run_gui(pos);
-    return 0;
-}
-
-// UCI MODE:
+// // GUI MODE:
 // int main()
 // {
 //     init_zobrist();
@@ -33,6 +19,42 @@ int main()
 //     tt.clear();
 //     clear_killers();
 //     clear_history();
-//     run_uci();
+//     Position pos = parse_fen(starting_fen());
+//     init_book(pos);
+//     run_gui(pos);
 //     return 0;
 // }
+
+// // UCI MODE:
+// // int main()
+// // {
+// //     init_zobrist();
+// //     init_eval();
+// //     tt.clear();
+// //     clear_killers();
+// //     clear_history();
+// //     run_uci();
+// //     return 0;
+// // }
+
+#include <string>
+
+int main (int argc, char** argv)
+{
+    init_zobrist();
+    init_eval();
+    tt.clear();
+    clear_killers();
+    clear_history();
+
+    if (argc > 1 && std::string(argv[1]) == "uci")
+    {
+        run_uci();
+        return 0;
+    }
+
+    Position pos = parse_fen(starting_fen());
+    init_book(pos);
+    run_gui(pos);
+    return 0;
+}
