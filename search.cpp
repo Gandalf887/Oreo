@@ -148,6 +148,14 @@ int quiescence(Position &pos, int alpha, int beta, int depth)
     return alpha;
 }
 
+static bool has_non_pawn_material(const Position &pos)
+{
+    if (pos.side_to_move == WHITE)
+        return (pos.bitboards[WN] | pos.bitboards[WB] | pos.bitboards[WR] | pos.bitboards[WQ]) != 0;
+    else
+        return (pos.bitboards[BN] | pos.bitboards[BB] | pos.bitboards[BR] | pos.bitboards[BQ]) != 0;
+}
+
 // Core recursive alpha-beta search with several enhancements:
 // transposition table (TT) probing, null-move pruning, reverse futility pruning,
 // forward futility pruning, Late Move Reductions (LMR), and Principal Variation
@@ -224,7 +232,7 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
     // calling node already used a null move (null_allowed=false prevents
     // consecutive null moves which would be unsound).
     const int R = 2;
-    if (null_allowed && !is_pv && !in_check && depth >= R + 1)
+    if (null_allowed && !is_pv && !in_check && depth >= R + 1 && has_non_pawn_material(pos))
     {
         Square old_ep = pos.en_passant_square;
         uint64_t old_hash = pos.hash;
