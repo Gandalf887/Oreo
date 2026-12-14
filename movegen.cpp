@@ -553,11 +553,12 @@ void generate_moves(const Position &pos, MoveList &list)
 // back to the history heuristic table (from-square × to-square).
 // performance upgrades 1.1.0
 // performance upgrade 1.7.0 implement killer heurestic
-int score_move(const Position &pos, const Move &move, int depth) // 1.12.1
+int score_move(const Position &pos, const Move &move, int depth, int pref_from, int pref_to) // 1.12.1
 {
+    if (move.from_square == pref_from && move.to_square == pref_to)
+        return 1000000;
     // capturing a piece now gets a high base score
     Piece captured = piece_on(pos, move.to_square);
-
     if (captured != NO_PIECE || move.flag == EN_PASSANT)
     {
         if (move.flag == EN_PASSANT)
@@ -599,11 +600,11 @@ int score_move(const Position &pos, const Move &move, int depth) // 1.12.1
 // Sorts the move list in descending order of score_move() using insertion sort.
 // Insertion sort is efficient here because move lists are short (typically < 50)
 // and are often nearly sorted already due to the TT best-move being placed first.
-void order_moves(const Position &pos, MoveList &list, int depth)
+void order_moves(const Position &pos, MoveList &list, int depth, int pref_from, int pref_to)
 {
     int scores[256];
     for (int i = 0; i < list.count; i++)
-        scores[i] = score_move(pos, list.moves[i], depth);
+        scores[i] = score_move(pos, list.moves[i], depth, pref_from, pref_to);
 
     for (int i = 1; i < list.count; i++)
     {

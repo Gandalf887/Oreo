@@ -18,8 +18,8 @@ Bitboard rook_attacks(Square sq, Bitboard occupied);
 Bitboard bishop_attacks(Square sq, Bitboard occupied);
 
 // performance upgrades 1.1.0
-int score_move(const Position &pos, const Move &move, int depth); // performance upgrade 1.7.0 add depth int
-void order_moves(const Position &pos, MoveList &list, int depth); // performance upgrade 1.7.0 add depth int
+int score_move(const Position &pos, const Move &move, int depth, int pref_from = -1, int pref_to = -1); // performance upgrade 1.7.0 add depth int
+void order_moves(const Position &pos, MoveList &list, int depth, int pref_from = -1, int pref_to = -1); // performance upgrade 1.7.0 add depth int
 
 inline Bitboard knight_attacks_bb(int sq)
 {

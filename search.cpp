@@ -256,22 +256,32 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
     generate_moves(pos, list);
     filter_legal_moves(pos, list);
 
-    // Seed search with TT best move if available
+    int tt_from = -1;
+    int tt_to = -1;
+
     if (entry != nullptr)
     {
-        for (int i = 0; i < list.count; i++)
-        {
-            if (list.moves[i].from_square == entry->best.from_square &&
-                list.moves[i].to_square == entry->best.to_square)
-            {
-                Move temp = list.moves[0];
-                list.moves[0] = list.moves[i];
-                list.moves[i] = temp;
-                break;
-            }
-        }
+        tt_from =  entry->best.from_square;
+        tt_to = entry->best.to_square;
     }
-    order_moves(pos, list, depth);
+    order_moves(pos,list,depth,tt_from,tt_to);
+
+    // Seed search with TT best move if available
+    // if (entry != nullptr)
+    // {
+    //     for (int i = 0; i < list.count; i++)
+    //     {
+    //         if (list.moves[i].from_square == entry->best.from_square &&
+    //             list.moves[i].to_square == entry->best.to_square)
+    //         {
+    //             Move temp = list.moves[0];
+    //             list.moves[0] = list.moves[i];
+    //             list.moves[i] = temp;
+    //             break;
+    //         }
+    //     }
+    // }
+    // order_moves(pos, list, depth);
 
     // ---- Terminal ----
     // No legal moves: if in check it's checkmate (score is -INF adjusted by depth
@@ -483,21 +493,30 @@ Move best_move(Position &pos, int max_depth,
         filter_legal_moves(pos, list);
 
         // Seed move ordering with best move from previous depth
+        // if (best.from_square != NO_SQUARE)
+        // {
+        //     for (int i = 0; i < list.count; i++)
+        //     {
+        //         if (list.moves[i].from_square == best.from_square &&
+        //             list.moves[i].to_square == best.to_square)
+        //         {
+        //             Move temp = list.moves[0];
+        //             list.moves[0] = list.moves[i];
+        //             list.moves[i] = temp;
+        //             break;
+        //         }
+        //     }
+        // }
+        // order_moves(pos, list, depth);
+
+        int prev_from = -1;
+        int prev_to = -1;
         if (best.from_square != NO_SQUARE)
         {
-            for (int i = 0; i < list.count; i++)
-            {
-                if (list.moves[i].from_square == best.from_square &&
-                    list.moves[i].to_square == best.to_square)
-                {
-                    Move temp = list.moves[0];
-                    list.moves[0] = list.moves[i];
-                    list.moves[i] = temp;
-                    break;
-                }
-            }
+            prev_from = best.from_square;
+            prev_to = best.to_square;
         }
-        order_moves(pos, list, depth);
+        order_moves(pos,list,depth,prev_from,prev_to);
 
         if (list.count == 0)
             break;
@@ -606,6 +625,7 @@ Move best_move(Position &pos, int max_depth,
         }
 
         best = depth_best;
+        previous_score = best_score;
         g_last_depth = depth;
         ponder_best_so_far = best;
         fprintf(stderr, "depth=%d score=%d elapsed=%dms nodes=%llu\n",
