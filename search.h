@@ -68,7 +68,7 @@ void clear_history();
 int quiescence(Position &pos, int alpha, int beta, int depth);
 
 int alphaBeta(Position &pos, int depth, int alpha, int beta, uint64_t *stack, int stack_size,
-              bool null_allowed);
+              bool null_allowed, int ply = 0);
 
 int calculate_time(int remaining_ms, int increment_ms = 0);
 

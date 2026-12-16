@@ -174,6 +174,27 @@ static bool is_insufficient_material(const Position &pos)
     return false;
 }
 
+static const int MATE_BOUND = INF - MAX_DEPTH;
+
+static int score_to_tt(int score, int ply)
+{
+    if (score >= MATE_BOUND)
+        return score + ply;
+    if (score <= -MATE_BOUND)
+        return score - ply;
+    return score;
+}
+
+static int score_from_tt(int score, int ply)
+{
+    if (score >= MATE_BOUND)
+        return score - ply;
+    if (score <= -MATE_BOUND)
+        return score + ply;
+    return score;
+}
+
+
 // Core recursive alpha-beta search with several enhancements:
 // transposition table (TT) probing, null-move pruning, reverse futility pruning,
 // forward futility pruning, Late Move Reductions (LMR), and Principal Variation
@@ -182,7 +203,7 @@ static bool is_insufficient_material(const Position &pos)
 // beta is the best score the minimising side can already guarantee. A score >= beta
 // causes an immediate cutoff (the opponent won't allow this line).
 int alphaBeta(Position &pos, int depth, int alpha, int beta,
-              uint64_t *stack, int stack_size, bool null_allowed)
+              uint64_t *stack, int stack_size, bool null_allowed, int ply)
 {
     if (g_abort)
     {
@@ -210,11 +231,12 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
     TTEntry *entry = tt.probe(hash);
     if (entry != nullptr && entry->depth >= depth && !is_pv)
     {
+        int tt_score = score_from_tt(entry->score, ply);
         if (entry->flag == TT_EXACT)
-            return entry->score;
-        if (entry->flag == TT_ALPHA && entry->score <= alpha)
+            return tt_score;
+        if (entry->flag == TT_ALPHA && tt_score <= alpha)
             return alpha;
-        if (entry->flag == TT_BETA && entry->score >= beta)
+        if (entry->flag == TT_BETA && tt_score >= beta)
             return beta;
     }
 
@@ -268,7 +290,7 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
 
         stack[stack_size] = pos.hash;
         int null_score = -alphaBeta(pos, depth - R - 1, -beta, -beta + 1,
-                                    stack, stack_size + 1, false);
+                                    stack, stack_size + 1, false, ply + 1);
 
         pos.side_to_move = (pos.side_to_move == WHITE) ? BLACK : WHITE;
         pos.en_passant_square = old_ep;
@@ -319,7 +341,7 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
     // Using depth in the mate score means the engine will choose the fastest mate
     // and avoid the slowest loss.
     if (list.count == 0)
-        return in_check ? -INF + depth : 0;
+        return in_check ? -INF + ply : 0;
 
     // ---- Normal futility pruning (setup) ----
     // At depth 1/2/3, if static eval is so far below alpha that even a good
@@ -379,7 +401,7 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
         if (moves_searched == 0)
         {
             score = -alphaBeta(pos, depth - 1, -beta, -alpha,
-                               stack, stack_size + 1, true);
+                               stack, stack_size + 1, true, ply + 1);
         }
         else
         {
@@ -399,18 +421,18 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
             }
 
             score = -alphaBeta(pos, depth - 1 - reduction, -alpha - 1, -alpha,
-                               stack, stack_size + 1, true);
+                               stack, stack_size + 1, true, ply + 1);
 
             if (reduction > 0 && score > alpha)
             {
                 score = -alphaBeta(pos, depth - 1, -alpha - 1, -alpha,
-                                   stack, stack_size + 1, true);
+                                   stack, stack_size + 1, true, ply + 1);
             }
 
             if (score > alpha && score < beta)
             {
                 score = -alphaBeta(pos, depth - 1, -beta, -alpha,
-                                   stack, stack_size + 1, true);
+                                   stack, stack_size + 1, true, ply + 1);
             }
         }
 
@@ -444,7 +466,7 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
                 history_table[list.moves[i].from_square][list.moves[i].to_square] += depth * depth;
             }
 
-            tt.store(hash, depth, beta, list.moves[i], TT_BETA);
+            tt.store(hash, depth, score_to_tt(beta, ply), list.moves[i], TT_BETA);
             return beta;
         } // 1.14.0.7
 
@@ -456,7 +478,7 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
         }
     }
 
-    tt.store(hash, depth, alpha, best_found, tt_flag);
+    tt.store(hash, depth, score_to_tt(alpha, ply), best_found, tt_flag);
     return alpha;
 }
 
@@ -585,7 +607,7 @@ Move best_move(Position &pos, int max_depth,
                 if (i == 0)
                 {
                     score = -alphaBeta(pos, depth - 1, -asp_beta, -asp_alpha,
-                                       stack, game_history_count + 2, true);
+                                       stack, game_history_count + 2, true, 1);
 
                     if (g_abort)
                     {
@@ -607,11 +629,11 @@ Move best_move(Position &pos, int max_depth,
                 else
                 {
                     score = -alphaBeta(pos, depth - 1, -best_score - 1, -best_score,
-                                       stack, game_history_count + 2, true);
+                                       stack, game_history_count + 2, true, 1);
                     if (score > best_score)
                     {
                         score = -alphaBeta(pos, depth - 1, -asp_beta, -best_score,
-                                           stack, game_history_count + 2, true);
+                                           stack, game_history_count + 2, true, 1);
                     }
                 }
 
