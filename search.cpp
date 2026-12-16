@@ -680,9 +680,17 @@ Move best_move(Position &pos, int max_depth,
         previous_score = best_score;
         g_last_depth = depth;
         ponder_best_so_far = best;
-        fprintf(stderr, "depth=%d score=%d elapsed=%dms nodes=%llu\n",
-                depth, best_score, elapsed_ms(), (unsigned long long)g_nodes);
-        fflush(stderr);
+
+
+        std::cout << "info depth " << depth;
+        if (best_score >= INF - MAX_DEPTH)
+            std::cout << " score mate " << (INF - best_score + 1) / 2;
+        else if (best_score <= -(INF - MAX_DEPTH))
+            std::cout << " score mate " << -((INF + best_score +1) / 2);
+        else
+            std::cout << " score cp " << best_score;
+        std::cout << " nodes " << g_nodes << " time " << elapsed_ms() << "\n";
+        std::cout.flush();
 
         // If we've found a forced mate, there's no point searching deeper
         // all additional depths would find the same (or longer) mate.

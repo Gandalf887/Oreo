@@ -204,6 +204,9 @@ void parse_go(Position &pos, const std::string &line,
 
     bool is_ponder = false;
     int wtime = 60000, btime = 60000, winc = 0, binc = 0, movetime = -1;
+    int max_depth = 64; 
+    bool depth_given = false;
+
 
     while (ss >> token)
     {
@@ -219,6 +222,11 @@ void parse_go(Position &pos, const std::string &line,
             ss >> movetime;
         else if (token == "ponder")
             is_ponder = true;
+        else if (token == "depth")
+        {
+            ss >> max_depth;
+            depth_given = true;
+        }
     }
 
     int remaining = (pos.side_to_move == WHITE) ? wtime : btime;
@@ -229,6 +237,12 @@ void parse_go(Position &pos, const std::string &line,
     if (movetime > 0)
     {
         remaining = movetime * 30;
+        increment = 0;
+    }
+
+    if (depth_given)
+    {
+        remaining = 999999999;
         increment = 0;
     }
 
@@ -265,7 +279,7 @@ void parse_go(Position &pos, const std::string &line,
 
     // Normal search — book allowed (skip_book=false)
     stop_search = false;
-    Move best = best_move(pos, 64, game_history, game_history_count,
+    Move best = best_move(pos, max_depth, game_history, game_history_count,
                           remaining, increment, false);
 
     // Safety net: verify move is legal before sending. In extremely rare cases
