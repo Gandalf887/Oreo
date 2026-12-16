@@ -156,6 +156,24 @@ static bool has_non_pawn_material(const Position &pos)
         return (pos.bitboards[BN] | pos.bitboards[BB] | pos.bitboards[BR] | pos.bitboards[BQ]) != 0;
 }
 
+static bool is_insufficient_material(const Position &pos)
+{
+    Bitboard heavy = pos.bitboards[WP] | pos.bitboards[BP] | 
+                    pos.bitboards[WR] | pos.bitboards[BR] | 
+                    pos.bitboards [WQ] | pos.bitboards [BQ];
+
+    if (heavy != 0)
+        return false;
+    
+    Bitboard minors = pos.bitboards[WN] | pos.bitboards [BN] | 
+                    pos.bitboards [WB] | pos.bitboards [BB];
+    
+    if ((minors & (minors -1)) == 0)
+        return true;
+    
+    return false;
+}
+
 // Core recursive alpha-beta search with several enhancements:
 // transposition table (TT) probing, null-move pruning, reverse futility pruning,
 // forward futility pruning, Late Move Reductions (LMR), and Principal Variation
@@ -183,6 +201,10 @@ int alphaBeta(Position &pos, int depth, int alpha, int beta,
             return 0;
         }
 
+    //fifty move rule check and dead draw check
+    if (pos.halfmove_clock >= 100 || is_insufficient_material(pos))
+        return 0;
+    
     // ---- TT probe ----
     // Skip TT cutoffs on PV nodes so we don't collapse the PV line.
     TTEntry *entry = tt.probe(hash);
