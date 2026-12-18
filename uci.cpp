@@ -417,6 +417,10 @@ void run_uci()
 
         if (line.empty())
             continue;
+        
+        std::istringstream first_word_stream(line);
+        std::string command;
+        first_word_stream >> command;
 
         if (line == "uci")
         {
@@ -547,11 +551,11 @@ void run_uci()
                 std::cout << bm << "\n";
                 std::cout.flush(); });
         }
-        else if (line.substr(0, 8) == "position")
+        else if (command == "position")
             parse_position(pos, line, game_history, game_history_count);
-        else if (line.substr(0, 2) == "go")
+        else if (command == "go")
             parse_go(pos, line, game_history, game_history_count);
-        else if (line.substr(0, 5) == "bench")
+        else if (command == "bench")
         {
             int depth = 7;
             std::istringstream bs(line);
@@ -562,7 +566,7 @@ void run_uci()
                 depth = requested;
             run_bench(depth);
         }
-        else if (line.substr(0, 5) == "perft")
+        else if (command == "perft")
         {
             int depth = 1;
             std::istringstream ps(line);
