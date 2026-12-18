@@ -315,6 +315,30 @@ void parse_go(Position &pos, const std::string &line,
     std::cout << bm << "\n";
     std::cout.flush();
 }
+// Count every legal move sequence of a given length, Used to check the move generator against known numbers.
+uint64_t perft(Position &pos, int depth)
+{
+    if (depth == 0)
+        return 1;
+
+    MoveList list;
+    generate_moves(pos, list);
+    filter_legal_moves(pos, list);
+
+    // check depth 1 for the legal moves
+    if (depth == 1)
+        return list.count;
+
+    uint64_t nodes = 0;
+    for (int i = 0; i < list.count; i++)
+    {
+        UndoInfo undo;
+        make_move(pos, list.moves[i], undo);
+        nodes += perft(pos, depth - 1);
+        unmake_move(pos, list.moves[i], undo);
+    }
+    return nodes;
+}
 
 // ============================================================
 // BENCH COMMAND
@@ -336,7 +360,7 @@ void run_bench(int depth)
 
     uint64_t total_nodes = 0;
     auto start = std::chrono::steady_clock::now();
-    for (int i = 0; i< count; i++)
+    for (int i = 0; i < count; i++)
     {
         Position pos = parse_fen(fens[i]);
 
@@ -352,10 +376,8 @@ void run_bench(int depth)
         best_move(pos, depth, hist, 1, 999999999, 0, true);
 
         total_nodes += g_nodes;
-        std::cout << "bench position " << (i+1) << ": " << g_nodes << " nodes\n";
-
+        std::cout << "bench position " << (i + 1) << ": " << g_nodes << " nodes\n";
     }
-
 
     auto end = std::chrono::steady_clock::now();
     long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
@@ -366,7 +388,6 @@ void run_bench(int depth)
     std::cout << "Time: " << ms << " ms\n";
     std::cout << "Nodes/second: " << (long long)total_nodes * 1000 / ms << "\n";
     std::cout.flush();
-
 }
 
 // ============================================================
@@ -530,7 +551,7 @@ void run_uci()
             parse_position(pos, line, game_history, game_history_count);
         else if (line.substr(0, 2) == "go")
             parse_go(pos, line, game_history, game_history_count);
-        else if (line.substr(0,5) == "bench")
+        else if (line.substr(0, 5) == "bench")
         {
             int depth = 7;
             std::istringstream bs(line);
@@ -540,6 +561,18 @@ void run_uci()
             if (bs >> requested)
                 depth = requested;
             run_bench(depth);
+        }
+        else if (line.substr(0, 5) == "perft")
+        {
+            int depth = 1;
+            std::istringstream ps(line);
+            std::string perft_word;
+            ps >> perft_word;
+            int requested;
+            if (ps >> requested)
+                depth = requested;
+            std::cout << "perft " << depth << ": " << perft(pos, depth) << "\n";
+            std::cout.flush();
         }
         else if (line == "quit")
         {
